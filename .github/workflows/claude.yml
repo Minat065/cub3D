@@ -10,7 +10,7 @@ on:
 
 jobs:
   respond:
-    if: contains(github.event.comment.body, '@claude')
+    if: contains(github.event.comment.body, '@claude') && github.event.comment.user.type != 'Bot'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -23,18 +23,11 @@ jobs:
         with:
           fetch-depth: 0
 
+      # 注意: prompt を渡すと自動実行モードになり、メンション(コメント)を
+      # 読まなくなる。評価ルールは --append-system-prompt で渡すこと。
       - uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          prompt: |
-            補足ルール(理解確認の評価を依頼された場合):
-            - スレッドの「🎓 理解確認」の質問と作者の回答を突き合わせ、
-              回答が自分の言葉で本質(なぜ・トレードオフ・壊れ方)を
-              説明できているかを判定する。
-            - 十分なら `gh pr edit <番号> --add-label understood` を実行し、
-              合格した旨を短くコメントする。
-            - 不十分なら、どこが説明できていないかを具体的に指摘して
-              再回答を求める(ラベルは付けない)。甘くしない。
-              cub3D のディフェンスで通用するかが基準。
-          claude_args: |
+          claude_args: >-
             --allowedTools "Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr comment:*),Bash(gh pr edit:*),Read,Grep,Glob"
+            --append-system-prompt "理解確認の評価を依頼された場合の追加ルール: スレッドの『🎓 理解確認』の質問と作者の回答を突き合わせ、回答が自分の言葉で本質(なぜ・トレードオフ・壊れ方)を説明できているかを判定する。十分なら gh pr edit <PR番号> --add-label understood を実行し、合格した旨を短くコメントする。不十分なら、どこが説明できていないかを具体的に指摘して再回答を求める(ラベルは付けない)。甘くしない。cub3D のディフェンス(口頭試問)で通用するかが基準。"
