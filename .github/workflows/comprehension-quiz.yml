@@ -1,0 +1,44 @@
+# 理解の関門・その1: PR が開かれたら、Claude が差分を読んで
+# 「作者が自分の言葉で説明すべき質問」を 2〜3 個コメント投稿する。
+# (dev_flow Phase 4「なぜこうしたのかを必ず1つは聞く」の自動化)
+name: comprehension-quiz
+
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review]
+
+jobs:
+  quiz:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            あなたは CLAUDE.md「開発フロー Phase 4(人間の関門)」の質問者役。
+            対象: ${{ github.repository }} の PR #${{ github.event.pull_request.number }}
+
+            手順:
+            1. `gh pr diff ${{ github.event.pull_request.number }}` で差分を、
+               リポジトリの CLAUDE.md で規約を読む。
+            2. この PR の設計判断について、作者(人間)が自分の言葉で説明できる
+               べき質問を 2〜3 個作る。差分を見れば写せる事実の質問ではなく、
+               「なぜそうしたか」「別案ではなぜだめか」「これが壊れるのはどんな
+               入力か」を問うこと。cub3D はディフェンスで説明できないと 0 点に
+               なる課題なので、ディフェンスで聞かれそうな質問を優先する。
+            3. `gh pr comment` で日本語の 1 コメントとして投稿する。冒頭に
+               「🎓 理解確認」と書き、末尾に次の案内を含める:
+               「回答をこのスレッドに書いて `@claude 回答を確認して` と
+               メンションしてください。回答が十分なら Claude が `understood`
+               ラベルを付け、マージ可能になります。丸写しでなく自分の言葉で。」
+          claude_args: |
+            --allowedTools "Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr comment:*),Read,Grep,Glob"
