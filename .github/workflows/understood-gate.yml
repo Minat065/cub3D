@@ -1,0 +1,21 @@
+# 理解の関門・その3: 'understood' ラベルが無い限り fail する check。
+# ブランチ保護でこの check を required にすると、理解確認に合格するまで
+# マージできなくなる。
+name: understood-gate
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+jobs:
+  require-understood:
+    runs-on: ubuntu-latest
+    steps:
+      - name: require 'understood' label
+        run: |
+          if [ "${{ contains(github.event.pull_request.labels.*.name, 'understood') }}" = "true" ]; then
+            echo "understood ラベルあり: 理解確認済み"
+          else
+            echo "::error::'understood' ラベルがありません。PR の 🎓 理解確認に回答し、@claude に評価してもらってください。"
+            exit 1
+          fi

@@ -1,0 +1,40 @@
+# 理解の関門・その2: PR コメントで @claude にメンションすると応答する。
+# 理解確認への回答を評価し、十分なら 'understood' ラベルを付ける。
+name: claude
+
+on:
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+
+jobs:
+  respond:
+    if: contains(github.event.comment.body, '@claude')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      id-token: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            補足ルール(理解確認の評価を依頼された場合):
+            - スレッドの「🎓 理解確認」の質問と作者の回答を突き合わせ、
+              回答が自分の言葉で本質(なぜ・トレードオフ・壊れ方)を
+              説明できているかを判定する。
+            - 十分なら `gh pr edit <番号> --add-label understood` を実行し、
+              合格した旨を短くコメントする。
+            - 不十分なら、どこが説明できていないかを具体的に指摘して
+              再回答を求める(ラベルは付けない)。甘くしない。
+              cub3D のディフェンスで通用するかが基準。
+          claude_args: |
+            --allowedTools "Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr comment:*),Bash(gh pr edit:*),Read,Grep,Glob"
