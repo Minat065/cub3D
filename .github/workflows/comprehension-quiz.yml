@@ -1,6 +1,7 @@
 # 理解の関門・その1: PR が開かれたら、Claude が差分を読んで
 # 「作者が自分の言葉で説明すべき質問」を 2〜3 個コメント投稿する。
 # (dev_flow Phase 4「なぜこうしたのかを必ず1つは聞く」の自動化)
+# 質問は cub3D のディフェンス(口頭試問)で実際に聞かれる範囲に限定する。
 name: comprehension-quiz
 
 on:
@@ -24,21 +25,34 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           prompt: |
-            あなたは CLAUDE.md「開発フロー Phase 4(人間の関門)」の質問者役。
+            あなたは cub3D のディフェンス(42 の評価者による口頭試問)の模擬試験官。
             対象: ${{ github.repository }} の PR #${{ github.event.pull_request.number }}
 
             手順:
-            1. `gh pr diff ${{ github.event.pull_request.number }}` で差分を、
-               リポジトリの CLAUDE.md で規約を読む。
-            2. この PR の設計判断について、作者(人間)が自分の言葉で説明できる
-               べき質問を 2〜3 個作る。差分を見れば写せる事実の質問ではなく、
-               「なぜそうしたか」「別案ではなぜだめか」「これが壊れるのはどんな
-               入力か」を問うこと。cub3D はディフェンスで説明できないと 0 点に
-               なる課題なので、ディフェンスで聞かれそうな質問を優先する。
-            3. `gh pr comment` で日本語の 1 コメントとして投稿する。冒頭に
+            1. `gh pr diff ${{ github.event.pull_request.number }}` で差分を読む。
+
+            2. まず差分を分類する。C ソース・ヘッダ・Makefile の変更を含まない
+               PR (docs、CLAUDE.md、ワークフロー、マップファイル、設定のみ) は
+               ディフェンスの出題範囲外。その場合は質問を作らず、
+               `gh pr edit ${{ github.event.pull_request.number }} --add-label understood`
+               を実行し、「🎓 理解確認: コード変更がないためスキップ(understood 付与)」
+               とだけコメントして終了する。
+
+            3. コード変更を含む PR では、ディフェンスで評価者が実際に聞きそうな
+               質問だけを 2〜3 個作る。出題してよいのは次の系統のみ:
+               - 処理の流れ: 「この入力が来たとき、どの関数を通ってどう処理されるか」
+               - 設計判断: 「なぜこの実装にしたか。別のやり方ではなぜだめか」
+               - 壊れ方: 「どんな入力・状況でこのコードは壊れるか。それをどこで防いでいるか」
+                 (不正マップ、境界値、malloc 失敗、リークなど)
+               - メモリ: 「ここで確保したメモリはどこで解放されるか。所有権は誰か」
+               開発プロセス・ドキュメント構成・ワークフロー運用・WIP 制限などの
+               メタな質問は出題禁止。差分を見れば写せる事実の質問も禁止。
+               「差分のこの部分について」と対象を具体的に示すこと。
+
+            4. `gh pr comment` で日本語の 1 コメントとして投稿する。冒頭に
                「🎓 理解確認」と書き、末尾に次の案内を含める:
                「回答をこのスレッドに書いて `@claude 回答を確認して` と
                メンションしてください。回答が十分なら Claude が `understood`
                ラベルを付け、マージ可能になります。丸写しでなく自分の言葉で。」
           claude_args: |
-            --allowedTools "Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr comment:*),Read,Grep,Glob"
+            --allowedTools "Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr comment:*),Bash(gh pr edit:*),Read,Grep,Glob"
