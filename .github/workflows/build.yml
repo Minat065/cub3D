@@ -1,0 +1,44 @@
+# 動作の関門: 理解できていても動かないコードは main に入れない。
+# - build: make が -Wall -Wextra -Werror で通ること (提出要件)。再ビルドで
+#   不要な relink が起きないことも確認する (評価チェックリスト項目)。
+# - norminette: Norm 違反は提出時に即 0 点なので毎 PR で検査する。
+# どちらも ruleset の required check。valgrind はパーサ完成後に
+# エラー経路 (不正マップ→異常終了) から段階的に追加する予定。
+name: build
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install MLX dependencies
+        run: sudo apt-get update -q && sudo apt-get install -y -q libx11-dev libxext-dev libbsd-dev
+
+      - name: make
+        run: make
+
+      - name: no relink
+        run: |
+          out=$(make 2>&1)
+          echo "$out"
+          if echo "$out" | grep -qE '\-o +cub3D'; then
+            echo "::error::2 回目の make で relink が発生しています"
+            exit 1
+          fi
+
+  norminette:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install norminette
+        run: pipx install norminette
+
+      - name: norminette
+        run: norminette src include
