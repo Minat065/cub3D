@@ -1,3 +1,9 @@
+# Project
+cub3D
+obj/
+minilibx-linux.tgz
+minilibx-linux/test/mlx-test
+
 # Prerequisites
 *.d
 
