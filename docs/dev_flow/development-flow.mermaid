@@ -1,0 +1,64 @@
+flowchart TD
+    subgraph SPEC["Phase 0-1：仕様と分割（意図の固定・理解負債の管理）"]
+        A["CLAUDE.md / constitution<br/>プロジェクト全体の規約"] --> B["spec.md<br/>受入条件を EARS で記述<br/>Out of scope を明記"]
+        B --> C["issue に分割<br/>受入条件1〜2個 = 1 issue = 1 PR<br/>縦（機能スライス）で切る"]
+        C --> W{"未レビューPRが<br/>2件未満?"}
+        W -->|No：レビューが先| W
+    end
+
+    W -->|Yes| D
+
+    subgraph LOCAL["Phase 2：実装（書く人の責任範囲）"]
+        D["実装：人間 / Claude Code<br/>CLAUDE.md と spec を文脈に入れる"] --> E["保存時に自動実行<br/>フォーマッタ・Linter・型"]
+        E --> F{"自分の言葉で<br/>説明できる?"}
+        F -->|No| D
+        F -->|Yes| G["セルフレビュー<br/>PR説明：目的 / 変更点 / 確認方法 / refs spec"]
+    end
+
+    G --> H
+
+    subgraph CI["Phase 3：機械の関門（マージ条件）"]
+        H["format / lint / 型チェック"] --> I["自動テスト<br/>過去障害の再現テストを含む"]
+        I --> J["依存の脆弱性スキャン"]
+        J --> K["AIレビュー（1次）<br/>網羅的な指摘出し"]
+    end
+
+    K -->|落ちた| D
+    K -->|通過| L{"影響範囲は?"}
+
+    subgraph HUMAN["Phase 4：人間の関門（仕様が参照点）"]
+        L -->|"社内ツール / テスト / 表示のみ"| M["軽レビュー：1人 approve"]
+        L -->|"課金・認証・データ削除・外部連携"| N["重レビュー<br/>仕様との一致 / 境界値・エラー処理<br/>設計の一貫性 / テストの妥当性<br/>『なぜ?』に答えられるか"]
+    end
+
+    M --> O["マージ"]
+    N -->|差し戻し| D
+    N -->|OK| O
+
+    subgraph RELEASE["Phase 5：リリース（戻れる状態で段階的に）"]
+        O --> P["バージョンタグ付き成果物を固定"]
+        P --> Q["DBマイグレーション<br/>新旧互換を保って先に適用"]
+        Q --> R["staging へ自動デプロイ<br/>EARS 受入条件と突き合わせ"]
+        R -->|NG| D
+        R -->|OK| S["本番デプロイ<br/>フィーチャーフラグは OFF のまま"]
+        S --> T["段階的に有効化<br/>一部ユーザー → 全体"]
+    end
+
+    subgraph OPS["Phase 6：運用（気づく仕組み）"]
+        T --> U["リリース直後の集中監視<br/>エラー率・ログ・通知"]
+        U --> V{"障害?"}
+        V -->|Yes・軽微| X["フラグ OFF / ロールバック<br/>※手順は事前に文書化済み"]
+    end
+
+    V -->|No| Z["完了"]
+    X --> Y["ポストモーテム<br/>『なぜ手前の関門で気づけなかったか』"]
+    Y --> Y2["関門を1つ強くする<br/>再現テスト追加 / 仕様追記 / 観点更新"]
+    Y2 --> I
+    Y2 -.仕様の更新.-> B
+
+    style SPEC fill:#fef7e0,stroke:#f9a825
+    style CI fill:#e8f0fe,stroke:#4285f4
+    style RELEASE fill:#e6f4ea,stroke:#34a853
+    style OPS fill:#fce8e6,stroke:#ea4335
+    style F fill:#fff4e5,stroke:#f9a825
+    style W fill:#fff4e5,stroke:#f9a825
